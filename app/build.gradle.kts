@@ -14,6 +14,16 @@ android {
         versionName = "1.0"
     }
 
+    // Same key on every build, so new versions install over the old one
+    signingConfigs {
+        getByName("debug") {
+            storeFile = file("fixed.keystore")
+            storePassword = "android"
+            keyAlias = "key"
+            keyPassword = "android"
+        }
+    }
+
     buildTypes {
         release { isMinifyEnabled = false }
     }

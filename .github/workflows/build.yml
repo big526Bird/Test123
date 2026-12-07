@@ -16,16 +16,19 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
+      - name: Apply name and icon from customize.txt
+        run: |
+          pip install pillow
+          python3 tools/customize.py
       - run: gradle assembleDebug
       - run: cp app/build/outputs/apk/debug/app-debug.apk Test123.apk
       - uses: actions/upload-artifact@v4
         with:
           name: Test123-apk
           path: Test123.apk
-      # Puts the APK on the repo's Releases page so it can be downloaded straight to a phone
-      - uses: softprops/action-gh-release@v2
-        with:
-          tag_name: latest
-          name: Latest build
-          files: Test123.apk
-          make_latest: true
+      - name: Publish to the Releases page
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete latest --cleanup-tag -y || true
+          gh release create latest Test123.apk --target "$GITHUB_SHA" --title "Latest build" --notes "Built from $GITHUB_SHA"
