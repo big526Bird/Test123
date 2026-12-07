@@ -5,7 +5,9 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Context;
 import android.content.Intent;
+import android.content.ComponentName;
 import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
 import android.content.pm.ShortcutInfo;
 import android.content.pm.ShortcutManager;
 import android.graphics.Bitmap;
@@ -27,6 +29,7 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Button;
+import android.widget.BaseAdapter;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.ProgressBar;
@@ -164,7 +167,7 @@ public class MainActivity extends Activity {
         box.addView(nameLabel);
         EditText name = new EditText(this);
         name.setSingleLine(true);
-        name.setText(prefs.getString("name", "Test123"));
+        name.setText(prefs.getString("name", IconChoices.NAMES[0]));
         box.addView(name);
 
         TextView iconLabel = new TextView(this);
@@ -189,6 +192,11 @@ public class MainActivity extends Activity {
         });
         box.addView(pick);
 
+        Button switchIcon = new Button(this);
+        switchIcon.setText("Change app icon");
+        switchIcon.setOnClickListener(v -> showIconChoices());
+        box.addView(switchIcon);
+
         TextView homeLabel = new TextView(this);
         homeLabel.setText("Home page");
         homeLabel.setPadding(0, dp(12), 0, 0);
@@ -211,12 +219,62 @@ public class MainActivity extends Activity {
                 .show();
     }
 
+    // ---------- Real app icon (switches which launcher entry is turned on) ----------
+
+    private void showIconChoices() {
+        int currentChoice = Math.min(prefs.getInt("iconChoice", 0), IconChoices.NAMES.length - 1);
+        BaseAdapter adapter = new BaseAdapter() {
+            @Override public int getCount() { return IconChoices.NAMES.length; }
+            @Override public Object getItem(int i) { return IconChoices.NAMES[i]; }
+            @Override public long getItemId(int i) { return i; }
+            @Override public View getView(int i, View convertView, ViewGroup parent) {
+                LinearLayout row = new LinearLayout(MainActivity.this);
+                row.setOrientation(LinearLayout.HORIZONTAL);
+                row.setGravity(android.view.Gravity.CENTER_VERTICAL);
+                row.setPadding(dp(20), dp(10), dp(20), dp(10));
+                ImageView img = new ImageView(MainActivity.this);
+                img.setImageResource(IconChoices.ICONS[i]);
+                row.addView(img, new LinearLayout.LayoutParams(dp(48), dp(48)));
+                TextView label = new TextView(MainActivity.this);
+                label.setText((i == currentChoice ? "✓ " : "") + IconChoices.NAMES[i]);
+                label.setTextSize(17);
+                label.setPadding(dp(16), 0, 0, 0);
+                row.addView(label);
+                return row;
+            }
+        };
+        new AlertDialog.Builder(this)
+                .setTitle("Choose app icon")
+                .setAdapter(adapter, (d, which) -> applyIconChoice(which))
+                .setNegativeButton("Cancel", null)
+                .show();
+    }
+
+    private void applyIconChoice(int which) {
+        PackageManager pm = getPackageManager();
+        // Turn the new one on first so there's never a moment with no icon
+        pm.setComponentEnabledSetting(choiceComponent(which),
+                PackageManager.COMPONENT_ENABLED_STATE_ENABLED, PackageManager.DONT_KILL_APP);
+        for (int i = 0; i < IconChoices.NAMES.length; i++) {
+            if (i == which) continue;
+            pm.setComponentEnabledSetting(choiceComponent(i),
+                    PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP);
+        }
+        prefs.edit().putInt("iconChoice", which).putString("name", IconChoices.NAMES[which]).apply();
+        Toast.makeText(this, "Changed to " + IconChoices.NAMES[which]
+                + ". It may take a few seconds to show on your home screen.", Toast.LENGTH_LONG).show();
+    }
+
+    private ComponentName choiceComponent(int i) {
+        return new ComponentName(getPackageName(), "com.myapp.messages.Choice" + i);
+    }
+
     private void save(EditText name, EditText home) {
         String n = name.getText().toString().trim();
         String h = home.getText().toString().trim();
         if (!h.isEmpty() && !h.contains("://")) h = "https://" + h;
         prefs.edit()
-                .putString("name", n.isEmpty() ? "Test123" : n)
+                .putString("name", n.isEmpty() ? IconChoices.NAMES[0] : n)
                 .putString("home", h.isEmpty() ? DEFAULT_HOME : h)
                 .apply();
         Toast.makeText(this, "Saved", Toast.LENGTH_SHORT).show();
@@ -232,7 +290,7 @@ public class MainActivity extends Activity {
                 ? Icon.createWithBitmap(BitmapFactory.decodeFile(iconFile().getAbsolutePath()))
                 : Icon.createWithResource(this, R.mipmap.ic_launcher);
         Intent open = new Intent(Intent.ACTION_MAIN, null, this, MainActivity.class);
-        String name = prefs.getString("name", "Test123");
+        String name = prefs.getString("name", IconChoices.NAMES[0]);
         // A new id each time, so a changed name/icon makes a fresh shortcut
         ShortcutInfo info = new ShortcutInfo.Builder(this, "custom-" + System.currentTimeMillis())
                 .setShortLabel(name)

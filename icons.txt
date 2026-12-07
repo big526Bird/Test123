@@ -1,0 +1,6 @@
+# Extra icons you can switch between in the app (⚙ Settings → Change app icon).
+# One per line:   Name = picture file name
+# Upload the pictures to this repository first (Add file → Upload files).
+# Remove the # at the start of a line to turn it on. Example:
+# Cool App = cool.png
+# Night Mode = moon.jpg

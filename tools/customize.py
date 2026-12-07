@@ -1,40 +1,43 @@
-"""Applies customize.txt (app name + icon) to the Android project before building."""
-import os, re, sys
+"""Applies customize.txt (main name + icon) and icons.txt (switchable icons) before building."""
+import os, sys
 from xml.sax.saxutils import escape
 
 root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-cfg = {}
-for line in open(os.path.join(root, "customize.txt"), encoding="utf-8"):
-    line = line.strip()
-    if line and not line.startswith("#") and "=" in line:
-        k, v = line.split("=", 1)
-        cfg[k.strip().lower()] = v.strip()
-
-name = cfg.get("name") or "Test123"
-icon = cfg.get("icon", "")
 res = os.path.join(root, "app/src/main/res")
+pkg_dir = os.path.join(root, "app/src/main/java/com/myapp/messages")
 
-# App name
-manifest = os.path.join(root, "app/src/main/AndroidManifest.xml")
-s = open(manifest, encoding="utf-8").read()
-s = re.sub(r'android:label="[^"]*"', 'android:label="%s"' % escape(name, {'"': "&quot;"}), s)
-open(manifest, "w", encoding="utf-8").write(s)
-java = os.path.join(root, "app/src/main/java/com/myapp/messages/MainActivity.java")
-j = open(java, encoding="utf-8").read().replace('"Test123"', '"%s"' % name.replace("\\", "\\\\").replace('"', '\\"'))
-open(java, "w", encoding="utf-8").write(j)
-print("App name:", name)
 
-# App icon
-if icon:
-    path = os.path.join(root, icon)
+def read_lines(fname):
+    p = os.path.join(root, fname)
+    if not os.path.isfile(p):
+        return []
+    out = []
+    for line in open(p, encoding="utf-8-sig"):
+        line = line.strip()
+        if line and not line.startswith("#") and "=" in line:
+            out.append(line)
+    return out
+
+
+def xml_attr(s):
+    s = escape(s, {'"': "&quot;"})
+    return "\\" + s if s[:1] in ("@", "?") else s
+
+
+def java_str(s):
+    return '"' + s.replace("\\", "\\\\").replace('"', '\\"') + '"'
+
+
+def make_icon(picture, res_name):
+    path = os.path.join(root, picture)
     if not os.path.isfile(path):
-        sys.exit("Icon file not found in the repository: " + icon)
+        sys.exit("Picture not found in the repository: " + picture)
     from PIL import Image
     img = Image.open(path).convert("RGBA")
     side = min(img.size)
     img = img.crop(((img.width - side) // 2, (img.height - side) // 2,
                     (img.width + side) // 2, (img.height + side) // 2))
-    # Icon canvas is 108dp; phones show roughly the middle 72dp, so fit the picture there
+    # Canvas is 108dp; phones show about the middle 72dp, so fit the picture there
     canvas_px, inner_px = 432, 300
     small = img.resize((inner_px, inner_px), Image.LANCZOS)
     r, g, b, a = small.getpixel((2, 2))
@@ -43,13 +46,81 @@ if icon:
     off = (canvas_px - inner_px) // 2
     canvas.alpha_composite(small, (off, off))
     os.makedirs(os.path.join(res, "drawable-nodpi"), exist_ok=True)
-    canvas.save(os.path.join(res, "drawable-nodpi/ic_custom.png"))
-    open(os.path.join(res, "mipmap-anydpi-v26/ic_launcher.xml"), "w").write(
-        '<?xml version="1.0" encoding="utf-8"?>\n'
-        '<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">\n'
-        '    <background android:drawable="@drawable/ic_custom" />\n'
-        '    <foreground android:drawable="@android:color/transparent" />\n'
-        '</adaptive-icon>\n')
-    print("App icon:", icon)
-else:
-    print("App icon: default")
+    canvas.save(os.path.join(res, "drawable-nodpi", res_name + "_bg.png"))
+    with open(os.path.join(res, "mipmap-anydpi-v26", res_name + ".xml"), "w") as f:
+        f.write('<?xml version="1.0" encoding="utf-8"?>\n'
+                '<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">\n'
+                '    <background android:drawable="@drawable/%s_bg" />\n'
+                '    <foreground android:drawable="@android:color/transparent" />\n'
+                '</adaptive-icon>\n' % res_name)
+
+
+# ---- Main name + icon (customize.txt)
+cfg = {}
+for line in read_lines("customize.txt"):
+    k, v = line.split("=", 1)
+    cfg[k.strip().lower()] = v.strip()
+main_name = cfg.get("name") or "Test123"
+if cfg.get("icon"):
+    make_icon(cfg["icon"], "ic_launcher")
+print("Main:", main_name, "/", cfg.get("icon") or "default icon")
+
+# ---- Extra choices (icons.txt)
+choices = [(main_name, "ic_launcher")]
+for i, line in enumerate(read_lines("icons.txt"), start=1):
+    name, picture = [x.strip() for x in line.rsplit("=", 1)]
+    res_name = "ic_choice_%d" % i
+    make_icon(picture, res_name)
+    choices.append((name or "App", res_name))
+    print("Choice %d: %s / %s" % (i, name, picture))
+
+# ---- Manifest: one launcher entry per choice, only the first turned on at install
+aliases = []
+for i, (name, icon) in enumerate(choices):
+    aliases.append('''        <activity-alias
+            android:name=".Choice%d"
+            android:targetActivity=".MainActivity"
+            android:exported="true"
+            android:enabled="%s"
+            android:label="%s"
+            android:icon="@mipmap/%s"
+            android:roundIcon="@mipmap/%s">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>''' % (i, "true" if i == 0 else "false", xml_attr(name), icon, icon))
+
+manifest = '''<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <application
+        android:label="%s"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher"
+        android:theme="@android:style/Theme.Material.Light.NoActionBar">
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"
+            android:windowSoftInputMode="adjustResize" />
+
+%s
+    </application>
+</manifest>
+''' % (xml_attr(main_name), "\n\n".join(aliases))
+open(os.path.join(root, "app/src/main/AndroidManifest.xml"), "w", encoding="utf-8").write(manifest)
+
+# ---- Java list the Settings screen reads
+java = '''package com.myapp.messages;
+
+// Generated by tools/customize.py from customize.txt and icons.txt
+final class IconChoices {
+    static final String[] NAMES = { %s };
+    static final int[] ICONS = { %s };
+}
+''' % (", ".join(java_str(n) for n, _ in choices), ", ".join("R.mipmap." + r for _, r in choices))
+open(os.path.join(pkg_dir, "IconChoices.java"), "w", encoding="utf-8").write(java)
