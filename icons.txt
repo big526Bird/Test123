@@ -4,3 +4,5 @@
 # Remove the # at the start of a line to turn it on. Example:
 # Cool App = cool.png
 # Night Mode = moon.jpg
+Green Test = sample.png
+It's "Quoted" = sample.png
