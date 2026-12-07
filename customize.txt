@@ -1,6 +1,5 @@
 # Change these, then tap "Commit changes". GitHub rebuilds the app (takes about 2 minutes).
 # name = the app's name under its icon
 # icon = a picture you uploaded to this repository (PNG or JPG). Leave empty for the orange bubble.
-name=Google Messages
-icon=unnamed.png
-
+name=test123
+icon=
