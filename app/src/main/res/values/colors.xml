@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="icon_bg">#FF7A45</color>
-    <color name="bar">#F3F3F6</color>
+    <color name="bar">#1E1E22</color>
+    <color name="page">#121212</color>
+    <color name="field">#2C2C31</color>
 </resources>

@@ -352,6 +352,15 @@ public class MainActivity extends Activity {
         s.setLoadWithOverviewMode(true);
         s.setUseWideViewPort(true);
 
+        // Dark mode for websites: use the site's own dark theme if it has one,
+        // otherwise let the browser darken it automatically
+        w.setBackgroundColor(0xFF121212);
+        if (android.os.Build.VERSION.SDK_INT >= 33) {
+            s.setAlgorithmicDarkeningAllowed(true);
+        } else if (android.os.Build.VERSION.SDK_INT >= 29) {
+            s.setForceDark(WebSettings.FORCE_DARK_ON);
+        }
+
         w.setWebViewClient(new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {

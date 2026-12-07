@@ -4,14 +4,17 @@
     android:layout_height="match_parent"
     android:orientation="vertical"
     android:fitsSystemWindows="true"
-    android:background="#FFFFFF">
+    android:background="@color/page">
 
     <EditText
         android:id="@+id/address"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_margin="8dp"
-        android:background="@color/bar"
+        android:elevation="0dp"
+        android:background="@color/field"
+        android:textColor="#FFFFFF"
+        android:textColorHint="#9A9AA0"
         android:padding="12dp"
         android:hint="Search or type a web address"
         android:inputType="textUri"
