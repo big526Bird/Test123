@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Original icon: white speech bubble with three dots -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M40,32 H68 A10,10 0 0 1 78,42 V58 A10,10 0 0 1 68,68 H48 L36,78 L38,67.5 A10,10 0 0 1 30,58 V42 A10,10 0 0 1 40,32 Z" />
+    <path
+        android:fillColor="#FF7A45"
+        android:pathData="M38,50 a4,4 0 1 0 8,0 a4,4 0 1 0 -8,0 Z M50,50 a4,4 0 1 0 8,0 a4,4 0 1 0 -8,0 Z M62,50 a4,4 0 1 0 8,0 a4,4 0 1 0 -8,0 Z" />
+</vector>
