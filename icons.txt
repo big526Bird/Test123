@@ -4,5 +4,5 @@
 # Remove the # at the start of a line to turn it on. Example:
 # Cool App = cool.png
 # Night Mode = moon.jpg
-Messages = Screenshot 2026-05-19 10.55.46 AM.png
+Messages = unnamed.png
 test = Screenshot 2026-05-19 10.55.46 AM.png
