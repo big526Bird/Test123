@@ -87,7 +87,31 @@ public class MainActivity extends Activity {
         tabsButton.setOnClickListener(v -> showTabs());
         findViewById(R.id.settings).setOnClickListener(v -> showSettings());
 
-        newTab(homeUrl());
+        String start = linkFrom(getIntent());
+        newTab(start != null ? start : homeUrl());
+    }
+
+    // A link tapped in another app opens here in a new tab
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        String url = linkFrom(intent);
+        if (url != null) newTab(url);
+    }
+
+    private String linkFrom(Intent intent) {
+        if (intent == null) return null;
+        if (Intent.ACTION_VIEW.equals(intent.getAction()) && intent.getData() != null) {
+            return intent.getData().toString();
+        }
+        if (Intent.ACTION_WEB_SEARCH.equals(intent.getAction())) {
+            String q = intent.getStringExtra(android.app.SearchManager.QUERY);
+            if (q != null && !q.trim().isEmpty()) {
+                return "https://www.google.com/search?q=" + URLEncoder.encode(q.trim(), StandardCharsets.UTF_8);
+            }
+        }
+        return null;
     }
 
     // ---------- Tabs ----------
@@ -197,6 +221,11 @@ public class MainActivity extends Activity {
         switchIcon.setOnClickListener(v -> showIconChoices());
         box.addView(switchIcon);
 
+        Button makeDefault = new Button(this);
+        makeDefault.setText("Make default browser");
+        makeDefault.setOnClickListener(v -> askToBeDefault());
+        box.addView(makeDefault);
+
         TextView homeLabel = new TextView(this);
         homeLabel.setText("Home page");
         homeLabel.setPadding(0, dp(12), 0, 0);
@@ -267,6 +296,25 @@ public class MainActivity extends Activity {
 
     private ComponentName choiceComponent(int i) {
         return new ComponentName(getPackageName(), "com.myapp.messages.Choice" + i);
+    }
+
+    private void askToBeDefault() {
+        if (android.os.Build.VERSION.SDK_INT >= 29) {
+            android.app.role.RoleManager rm = getSystemService(android.app.role.RoleManager.class);
+            if (rm != null && rm.isRoleAvailable(android.app.role.RoleManager.ROLE_BROWSER)) {
+                if (rm.isRoleHeld(android.app.role.RoleManager.ROLE_BROWSER)) {
+                    Toast.makeText(this, "Already your default browser", Toast.LENGTH_SHORT).show();
+                } else {
+                    startActivityForResult(rm.createRequestRoleIntent(android.app.role.RoleManager.ROLE_BROWSER), 43);
+                }
+                return;
+            }
+        }
+        try {
+            startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS));
+        } catch (Exception e) {
+            Toast.makeText(this, "Open phone Settings → Apps → Default apps → Browser app", Toast.LENGTH_LONG).show();
+        }
     }
 
     private void save(EditText name, EditText home) {
